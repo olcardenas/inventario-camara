@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#020617">
   <title>Escáner - Inventario Bodega</title>
 
-  <!-- Cámara y escáner en dominio HTTPS externo -->
   <script src="https://unpkg.com/@zxing/browser@latest"></script>
+
   <style>
     * { box-sizing: border-box; }
 
@@ -107,11 +107,13 @@
 </head>
 
 <body>
+
   <div class="card">
+
     <h1>📷 Escáner de Inventario</h1>
 
     <div id="estado">
-      Pulse "Iniciar cámara".
+      Preparando cámara...
     </div>
 
     <div class="marco">
@@ -128,251 +130,361 @@
     <button id="btnDetener" class="secondary" type="button" onclick="detenerCamara()">
       🛑 Detener / cerrar
     </button>
+
   </div>
 
-  <script>
-    let controls = null;
-    let iniciando = false;
-    let enviado = false;
+<script>
 
-    const video = document.getElementById('video');
-    const estado = document.getElementById('estado');
-    const resultado = document.getElementById('resultado');
-    const btnIniciar = document.getElementById('btnIniciar');
+let controls = null;
+let iniciando = false;
+let enviado = false;
 
-    function setEstado(texto) {
-      estado.textContent = texto;
-    }
+const video = document.getElementById('video');
+const estado = document.getElementById('estado');
+const resultado = document.getElementById('resultado');
+const btnIniciar = document.getElementById('btnIniciar');
 
-    async function iniciarCamara() {
 
-      if (iniciando || controls) return;
+function setEstado(texto) {
+  estado.textContent = texto;
+}
 
-      if (!window.ZXingBrowser) {
-        setEstado("No se pudo cargar el lector ZXing.");
-        return;
-      }
 
-      iniciando = true;
-      enviado = false;
-      resultado.classList.add('oculto');
-      btnIniciar.disabled = true;
+/*
+  Obtiene el returnUrl enviado desde Apps Script.
+*/
+function obtenerReturnUrl() {
 
-      setEstado("Solicitando permiso de cámara...");
+  const params =
+    new URLSearchParams(window.location.search);
 
-      try {
+  return params.get('returnUrl') || '';
+}
 
-        const reader =
-          new ZXingBrowser.BrowserMultiFormatReader();
 
-        /*
-          La cámara se solicita en esta página HTTPS de nivel superior,
-          no dentro del sandbox de Apps Script.
-        */
-        controls =
-          await reader.decodeFromConstraints(
-            {
-              audio: false,
-              video: {
-                facingMode: {
-                  ideal: "environment"
-                },
-                width: {
-                  ideal: 1280
-                },
-                height: {
-                  ideal: 720
-                }
-              }
+async function iniciarCamara() {
+
+  if (iniciando || controls) return;
+
+  if (!window.ZXingBrowser) {
+
+    setEstado(
+      "No se pudo cargar el lector ZXing."
+    );
+
+    return;
+  }
+
+  iniciando = true;
+  enviado = false;
+
+  resultado.classList.add('oculto');
+
+  btnIniciar.disabled = true;
+
+  setEstado(
+    "Solicitando permiso de cámara..."
+  );
+
+  try {
+
+    const reader =
+      new ZXingBrowser.BrowserMultiFormatReader();
+
+    controls =
+      await reader.decodeFromConstraints(
+        {
+          audio: false,
+          video: {
+            facingMode: {
+              ideal: "environment"
             },
-            video,
-            (result, error) => {
-
-              if (enviado) return;
-
-              if (result) {
-
-                const codigo =
-                  result.getText
-                    ? result.getText()
-                    : String(result.text || '');
-
-                if (codigo) {
-                  codigoDetectado(codigo);
-                }
-              }
+            width: {
+              ideal: 1280
+            },
+            height: {
+              ideal: 720
             }
-          );
+          }
+        },
+        video,
+        function(result, error) {
 
-        setEstado(
-          "Cámara activa. Apunte al código de barras."
-        );
+          if (enviado) return;
 
-      } catch (error) {
+          if (result) {
 
-        console.error(error);
+            const codigo =
+              result.getText
+                ? result.getText()
+                : String(result.text || '');
 
-        controls = null;
-
-        let mensaje =
-          "No se pudo abrir la cámara.";
-
-        if (error && error.name === "NotAllowedError") {
-          mensaje =
-            "Chrome rechazó la cámara. Revise el permiso de cámara de este sitio HTTPS.";
-        } else if (error && error.name === "NotFoundError") {
-          mensaje =
-            "No se encontró una cámara.";
-        } else if (error && error.name === "NotReadableError") {
-          mensaje =
-            "La cámara está siendo usada por otra aplicación.";
-        } else if (error && error.message) {
-          mensaje =
-            "Error: " + error.message;
+            if (codigo) {
+              codigoDetectado(codigo);
+            }
+          }
         }
-
-        setEstado(mensaje);
-        alert(mensaje);
-
-      } finally {
-
-        iniciando = false;
-        btnIniciar.disabled = false;
-      }
-    }
-
-    function codigoDetectado(codigo) {
-
-      if (enviado) return;
-
-      codigo =
-        String(codigo || '').trim();
-
-      if (!codigo) return;
-
-      enviado = true;
-
-      resultado.textContent =
-        "Código: " + codigo;
-
-      resultado.classList.remove('oculto');
-
-      setEstado(
-        "Código detectado. Regresando al inventario..."
       );
 
-      detenerSoloLector();
+    setEstado(
+      "Cámara activa. Apunte al código de barras."
+    );
 
-      /*
-        Comunicación directa con la ventana principal de
-        Google Apps Script.
-      */
-      try {
+  } catch (error) {
 
-        if (window.opener && !window.opener.closed) {
+    console.error(error);
 
-          window.opener.postMessage(
-            {
-              tipo: "CODIGO_ESCANEADO",
-              codigo: codigo
-            },
-            "*"
-          );
+    controls = null;
 
-          setTimeout(() => {
-            try {
-              window.close();
-            } catch (e) {}
-          }, 250);
+    let mensaje =
+      "No se pudo abrir la cámara.";
 
-        } else {
+    if (error && error.name === "NotAllowedError") {
 
-          setEstado(
-            "Código leído: " + codigo +
-            ". Puede copiarlo al inventario."
-          );
+      mensaje =
+        "Chrome rechazó la cámara. Revise el permiso.";
 
-        }
+    } else if (error && error.name === "NotFoundError") {
 
-      } catch (e) {
+      mensaje =
+        "No se encontró una cámara.";
 
-        console.error(e);
+    } else if (error && error.name === "NotReadableError") {
 
-      }
+      mensaje =
+        "La cámara está siendo usada por otra aplicación.";
+
+    } else if (error && error.message) {
+
+      mensaje =
+        "Error: " + error.message;
     }
 
-    function detenerSoloLector() {
+    setEstado(mensaje);
 
-      if (controls) {
+    alert(mensaje);
+
+  } finally {
+
+    iniciando = false;
+
+    btnIniciar.disabled = false;
+  }
+}
+
+
+function codigoDetectado(codigo) {
+
+  if (enviado) return;
+
+  codigo =
+    String(codigo || '').trim();
+
+  if (!codigo) return;
+
+  enviado = true;
+
+  resultado.textContent =
+    "Código: " + codigo;
+
+  resultado.classList.remove('oculto');
+
+  setEstado(
+    "Código leído. Regresando al inventario..."
+  );
+
+  detenerSoloLector();
+
+
+  /*
+    1. Intentamos primero postMessage.
+       Funciona cuando window.opener existe.
+
+    2. En Android Chrome puede abrirse una pestaña nueva
+       sin opener. En ese caso usamos retorno por URL.
+  */
+
+  let enviadoPorOpener = false;
+
+  try {
+
+    if (window.opener && !window.opener.closed) {
+
+      window.opener.postMessage(
+        {
+          tipo: "CODIGO_ESCANEADO",
+          codigo: codigo
+        },
+        "*"
+      );
+
+      enviadoPorOpener = true;
+
+      setTimeout(function() {
 
         try {
-          controls.stop();
+          window.close();
         } catch (e) {}
 
-        controls = null;
-      }
-
-      try {
-
-        if (video.srcObject) {
-
-          video.srcObject
-            .getTracks()
-            .forEach(track => track.stop());
-
-          video.srcObject = null;
-        }
-
-      } catch (e) {}
+      }, 300);
     }
 
-    function detenerCamara() {
+  } catch (e) {
 
-      enviado = false;
+    console.warn(
+      "No se pudo usar window.opener:",
+      e
+    );
+  }
+
+
+  if (enviadoPorOpener) {
+    return;
+  }
+
+
+  /*
+    FALLBACK PARA ANDROID:
+    regresar a la Web App agregando ?codigo=...
+  */
+
+  const returnUrl =
+    obtenerReturnUrl();
+
+  if (!returnUrl) {
+
+    setEstado(
+      "Código leído: " + codigo +
+      ". No se encontró la página de retorno."
+    );
+
+    return;
+  }
+
+
+  const separator =
+    returnUrl.includes('?')
+      ? '&'
+      : '?';
+
+  const destino =
+    returnUrl +
+    separator +
+    'codigo=' +
+    encodeURIComponent(codigo) +
+    '&t=' +
+    Date.now();
+
+
+  setTimeout(function() {
+
+    window.location.href =
+      destino;
+
+  }, 400);
+}
+
+
+function detenerSoloLector() {
+
+  if (controls) {
+
+    try {
+      controls.stop();
+    } catch (e) {}
+
+    controls = null;
+  }
+
+  try {
+
+    if (video.srcObject) {
+
+      video.srcObject
+        .getTracks()
+        .forEach(function(track) {
+          track.stop();
+        });
+
+      video.srcObject = null;
+    }
+
+  } catch (e) {}
+}
+
+
+function detenerCamara() {
+
+  enviado = false;
+
+  detenerSoloLector();
+
+  setEstado(
+    "Cámara detenida."
+  );
+
+  btnIniciar.disabled = false;
+
+  setTimeout(function() {
+
+    try {
+      window.close();
+    } catch (e) {}
+
+  }, 150);
+}
+
+
+window.addEventListener(
+  'beforeunload',
+  function() {
+    detenerSoloLector();
+  }
+);
+
+
+/*
+  Permite que Apps Script detenga esta página
+  si todavía existe window.opener.
+*/
+window.addEventListener(
+  'message',
+  function(event) {
+
+    if (
+      event.data &&
+      event.data.tipo === "DETENER_CAMARA"
+    ) {
 
       detenerSoloLector();
 
       setEstado(
         "Cámara detenida."
       );
-
-      btnIniciar.disabled = false;
-
-      setTimeout(() => {
-        try {
-          window.close();
-        } catch (e) {}
-      }, 150);
     }
 
-    window.addEventListener('message', event => {
+  }
+);
 
-      if (event.data &&
-          event.data.tipo === "DETENER_CAMARA") {
 
-        detenerSoloLector();
+/*
+  Arranque automático.
+*/
+window.addEventListener(
+  'load',
+  function() {
 
-        setEstado(
-          "Cámara detenida."
-        );
-      }
-    });
-
-    window.addEventListener('beforeunload', () => {
-      detenerSoloLector();
-    });
-
-    /*
-      Intentamos iniciar automáticamente porque la página
-      se abre desde el botón "Abrir Cámara".
-      Si Chrome exige interacción adicional, queda disponible
-      el botón "Iniciar cámara".
-    */
-    window.addEventListener('load', () => {
-      setTimeout(() => {
+    setTimeout(
+      function() {
         iniciarCamara();
-      }, 250);
-    });
-  </script>
+      },
+      250
+    );
+
+  }
+);
+
+</script>
+
 </body>
 </html>
