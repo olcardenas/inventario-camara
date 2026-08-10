@@ -1,485 +1,1186 @@
 <!DOCTYPE html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#020617">
-  <title>Escáner - Inventario Bodega</title>
 
-  <script src="https://unpkg.com/@zxing/browser@latest"></script>
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+  <meta name="theme-color" content="#05091a">
+
+  <title>Escáner de Inventario</title>
+
+  <!-- ZXing -->
+  <script src="https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js"></script>
 
   <style>
-    * { box-sizing: border-box; }
 
-    body {
-      margin: 0;
-      padding: 16px;
-      background: #020617;
-      color: #f8fafc;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      text-align: center;
+    * {
+      box-sizing: border-box;
     }
 
-    .card {
-      max-width: 560px;
-      margin: 0 auto;
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 18px;
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100%;
+      background: #05091a;
+      color: white;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    body {
       padding: 18px;
-      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+
+    .contenedor {
+      width: 100%;
+      max-width: 620px;
+      margin: 0 auto;
+    }
+
+    .tarjeta {
+      background: #10182c;
+      border: 1px solid #33415f;
+      border-radius: 24px;
+      padding: 20px;
+      box-shadow: 0 10px 35px rgba(0,0,0,.35);
     }
 
     h1 {
-      margin: 0 0 8px;
-      font-size: 24px;
+      text-align: center;
+      font-size: 27px;
+      margin: 5px 0 20px;
+      font-weight: 800;
     }
 
-    #estado {
-      min-height: 48px;
-      margin: 12px 0;
-      padding: 12px;
-      border-radius: 12px;
-      background: #1e293b;
-      color: #cbd5e1;
-      font-weight: 600;
+    .estado {
+      width: 100%;
+      padding: 15px;
+      border-radius: 15px;
+      text-align: center;
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 18px;
+      background: #202d45;
+      color: #dbe5f5;
+      line-height: 1.4;
+    }
+
+    .estado.success {
+      background: #004d2c;
+      color: #7ff0b3;
+    }
+
+    .estado.error {
+      background: #651919;
+      color: #ffb3b3;
+    }
+
+    .estado.loading {
+      background: #263b66;
+      color: #c9ddff;
+    }
+
+    #reader {
+      width: 100%;
+      min-height: 350px;
+      background: #000;
+      border: 3px solid #304566;
+      border-radius: 22px;
+      overflow: hidden;
+      position: relative;
     }
 
     #video {
       width: 100%;
+      height: auto;
+      min-height: 350px;
       display: block;
-      background: #000;
-      border-radius: 14px;
-      aspect-ratio: 4 / 3;
       object-fit: cover;
+      background: #000;
     }
 
-    .marco {
-      position: relative;
-      margin-top: 12px;
-      overflow: hidden;
-      border-radius: 14px;
-      border: 2px solid #334155;
-    }
-
-    .linea {
+    .linea-escaneo {
       position: absolute;
       left: 10%;
       right: 10%;
       top: 50%;
-      height: 2px;
-      background: #ef4444;
-      box-shadow: 0 0 10px rgba(239,68,68,.8);
+      height: 4px;
+      background: #ff3b4a;
+      box-shadow: 0 0 12px #ff3b4a;
+      z-index: 5;
       pointer-events: none;
     }
 
-    button {
-      width: 100%;
-      margin-top: 12px;
-      padding: 14px;
-      border: 0;
-      border-radius: 12px;
-      font-size: 17px;
-      font-weight: 700;
-      color: white;
-      background: #2563eb;
+    .marco {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      top: 25%;
+      height: 50%;
+      border: 2px solid rgba(255,255,255,.55);
+      border-radius: 14px;
+      z-index: 4;
+      pointer-events: none;
     }
 
-    button.secondary {
-      background: #475569;
-    }
-
-    #resultado {
-      margin-top: 14px;
-      padding: 14px;
-      border-radius: 12px;
-      background: #052e1b;
-      color: #86efac;
-      font-size: 22px;
+    .codigo {
+      margin-top: 20px;
+      padding: 18px;
+      background: #004b2d;
+      color: #78f0aa;
+      border-radius: 18px;
+      text-align: center;
+      font-size: 23px;
       font-weight: 800;
       word-break: break-all;
     }
 
-    .oculto {
-      display: none;
+    .botones {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 18px;
     }
+
+    button {
+      width: 100%;
+      border: 0;
+      border-radius: 16px;
+      padding: 18px;
+      font-size: 20px;
+      font-weight: 800;
+      cursor: pointer;
+      color: white;
+    }
+
+    .btn-iniciar {
+      background: #2864e8;
+    }
+
+    .btn-detener {
+      background: #526178;
+    }
+
+    .btn-regresar {
+      background: #087f4d;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .manual {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid #34415a;
+    }
+
+    .manual label {
+      display: block;
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 7px;
+      color: #aebbd1;
+    }
+
+    .manual input {
+      width: 100%;
+      padding: 16px;
+      border-radius: 14px;
+      border: 1px solid #42516e;
+      background: #0b1223;
+      color: white;
+      font-size: 18px;
+      outline: none;
+    }
+
+    .manual button {
+      margin-top: 10px;
+      background: #35435c;
+    }
+
+    .info {
+      margin-top: 18px;
+      text-align: center;
+      color: #9aa9c1;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 480px) {
+
+      body {
+        padding: 10px;
+      }
+
+      .tarjeta {
+        padding: 14px;
+        border-radius: 20px;
+      }
+
+      h1 {
+        font-size: 25px;
+      }
+
+      #reader,
+      #video {
+        min-height: 320px;
+      }
+
+      button {
+        font-size: 18px;
+      }
+
+    }
+
   </style>
 </head>
 
+
 <body>
 
-  <div class="card">
+  <div class="contenedor">
 
-    <h1>📷 Escáner de Inventario</h1>
+    <div class="tarjeta">
 
-    <div id="estado">
-      Preparando cámara...
+      <h1>📷 Escáner de Inventario</h1>
+
+      <div id="estado" class="estado loading">
+        Preparando escáner...
+      </div>
+
+
+      <div id="reader">
+
+        <video id="video"
+               autoplay
+               muted
+               playsinline></video>
+
+        <div class="marco"></div>
+
+        <div class="linea-escaneo"></div>
+
+      </div>
+
+
+      <div id="codigoLeido"
+           class="codigo"
+           style="display:none;">
+      </div>
+
+
+      <div class="botones">
+
+        <button
+          id="btnIniciar"
+          class="btn-iniciar"
+          onclick="iniciarCamara()">
+          📷 Iniciar cámara
+        </button>
+
+        <button
+          id="btnDetener"
+          class="btn-detener"
+          onclick="detenerCamara()">
+          🛑 Detener / cerrar
+        </button>
+
+        <button
+          id="btnRegresar"
+          class="btn-regresar"
+          onclick="regresarManual()">
+          ↩️ Regresar al inventario
+        </button>
+
+      </div>
+
+
+      <div class="manual">
+
+        <label for="codigoManual">
+          Código manual
+        </label>
+
+        <input
+          id="codigoManual"
+          type="text"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="Escriba el código si desea"
+          onkeydown="enterManual(event)"
+        >
+
+        <button onclick="enviarCodigoManual()">
+          ✅ Enviar código
+        </button>
+
+      </div>
+
+
+      <div class="info">
+        Apunte la cámara trasera al código de barras.
+        <br>
+        Al detectar el código, regresará automáticamente al inventario.
+      </div>
+
     </div>
-
-    <div class="marco">
-      <video id="video" playsinline muted autoplay></video>
-      <div class="linea"></div>
-    </div>
-
-    <div id="resultado" class="oculto"></div>
-
-    <button id="btnIniciar" type="button" onclick="iniciarCamara()">
-      📷 Iniciar cámara
-    </button>
-
-    <button id="btnDetener" class="secondary" type="button" onclick="detenerCamara()">
-      🛑 Detener / cerrar
-    </button>
 
   </div>
 
+
 <script>
 
-let controls = null;
-let iniciando = false;
-let enviado = false;
+/* =========================================================
+   VARIABLES
+========================================================= */
 
-const video = document.getElementById('video');
-const estado = document.getElementById('estado');
-const resultado = document.getElementById('resultado');
-const btnIniciar = document.getElementById('btnIniciar');
+let lector = null;
+
+let camaraActiva = false;
+
+let codigoDetectado = false;
+
+let stream = null;
 
 
-function setEstado(texto) {
+/* =========================================================
+   ELEMENTOS
+========================================================= */
+
+const video =
+  document.getElementById("video");
+
+const estado =
+  document.getElementById("estado");
+
+const codigoLeido =
+  document.getElementById("codigoLeido");
+
+const btnIniciar =
+  document.getElementById("btnIniciar");
+
+const btnDetener =
+  document.getElementById("btnDetener");
+
+
+/* =========================================================
+   MENSAJE DE ESTADO
+========================================================= */
+
+function mostrarEstado(texto, tipo) {
+
   estado.textContent = texto;
+
+  estado.className = "estado";
+
+  if (tipo) {
+    estado.classList.add(tipo);
+  }
+
 }
 
 
-/*
-  Obtiene el returnUrl enviado desde Apps Script.
-*/
+/* =========================================================
+   OBTENER RETURN URL
+========================================================= */
+
 function obtenerReturnUrl() {
 
-  const params =
-    new URLSearchParams(window.location.search);
+  const parametros =
+    new URLSearchParams(
+      window.location.search
+    );
 
-  return params.get('returnUrl') || '';
+  return parametros.get("returnUrl");
+
 }
 
+
+/* =========================================================
+   INICIAR CÁMARA
+========================================================= */
 
 async function iniciarCamara() {
 
-  if (iniciando || controls) return;
-
-  if (!window.ZXingBrowser) {
-
-    setEstado(
-      "No se pudo cargar el lector ZXing."
-    );
-
+  if (camaraActiva) {
     return;
   }
 
-  iniciando = true;
-  enviado = false;
+  codigoDetectado = false;
 
-  resultado.classList.add('oculto');
+  mostrarEstado(
+    "Solicitando acceso a la cámara...",
+    "loading"
+  );
 
   btnIniciar.disabled = true;
 
-  setEstado(
-    "Solicitando permiso de cámara..."
-  );
-
   try {
 
-    const reader =
-      new ZXingBrowser.BrowserMultiFormatReader();
+    /*
+      PRIMERO comprobamos que el navegador
+      tenga acceso a getUserMedia.
+    */
 
-    controls =
-      await reader.decodeFromConstraints(
-        {
-          audio: false,
-          video: {
-            facingMode: {
-              ideal: "environment"
-            },
-            width: {
-              ideal: 1280
-            },
-            height: {
-              ideal: 720
-            }
-          }
-        },
-        video,
-        function(result, error) {
+    if (
+      !navigator.mediaDevices ||
+      !navigator.mediaDevices.getUserMedia
+    ) {
 
-          if (enviado) return;
-
-          if (result) {
-
-            const codigo =
-              result.getText
-                ? result.getText()
-                : String(result.text || '');
-
-            if (codigo) {
-              codigoDetectado(codigo);
-            }
-          }
-        }
+      throw new Error(
+        "Este navegador no permite acceder a la cámara."
       );
 
-    setEstado(
-      "Cámara activa. Apunte al código de barras."
+    }
+
+
+    /*
+      SOLICITAR CÁMARA TRASERA
+    */
+
+    stream =
+      await navigator.mediaDevices.getUserMedia({
+
+        video: {
+
+          facingMode: {
+            ideal: "environment"
+          },
+
+          width: {
+            ideal: 1280
+          },
+
+          height: {
+            ideal: 720
+          }
+
+        },
+
+        audio: false
+
+      });
+
+
+    /*
+      MOSTRAR VIDEO
+    */
+
+    video.srcObject = stream;
+
+    video.setAttribute(
+      "playsinline",
+      ""
     );
 
-  } catch (error) {
+    video.muted = true;
 
-    console.error(error);
+    await video.play();
 
-    controls = null;
+
+    camaraActiva = true;
+
+    btnIniciar.disabled = false;
+
+    mostrarEstado(
+      "Cámara activa. Apunte al código de barras.",
+      "success"
+    );
+
+
+    /*
+      INICIAR ZXING
+    */
+
+    iniciarZXing();
+
+  }
+
+  catch (error) {
+
+    console.error(
+      "ERROR DE CÁMARA:",
+      error
+    );
+
+    camaraActiva = false;
+
+    btnIniciar.disabled = false;
+
 
     let mensaje =
       "No se pudo abrir la cámara.";
 
-    if (error && error.name === "NotAllowedError") {
+
+    if (error.name === "NotAllowedError") {
 
       mensaje =
-        "Chrome rechazó la cámara. Revise el permiso.";
+        "El permiso de cámara fue rechazado.";
 
-    } else if (error && error.name === "NotFoundError") {
+    }
+
+    else if (error.name === "NotFoundError") {
 
       mensaje =
         "No se encontró una cámara.";
 
-    } else if (error && error.name === "NotReadableError") {
+    }
+
+    else if (error.name === "NotReadableError") {
 
       mensaje =
-        "La cámara está siendo usada por otra aplicación.";
+        "La cámara está siendo utilizada por otra aplicación.";
 
-    } else if (error && error.message) {
+    }
+
+    else if (error.name === "SecurityError") {
+
+      mensaje =
+        "El navegador bloqueó la cámara por seguridad.";
+
+    }
+
+    else if (error.message) {
 
       mensaje =
         "Error: " + error.message;
+
     }
 
-    setEstado(mensaje);
 
-    alert(mensaje);
+    mostrarEstado(
+      mensaje,
+      "error"
+    );
 
-  } finally {
-
-    iniciando = false;
-
-    btnIniciar.disabled = false;
   }
+
 }
 
 
-function codigoDetectado(codigo) {
+/* =========================================================
+   INICIAR ZXING
+========================================================= */
 
-  if (enviado) return;
-
-  codigo =
-    String(codigo || '').trim();
-
-  if (!codigo) return;
-
-  enviado = true;
-
-  resultado.textContent =
-    "Código: " + codigo;
-
-  resultado.classList.remove('oculto');
-
-  setEstado(
-    "Código leído. Regresando al inventario..."
-  );
-
-  detenerSoloLector();
-
-
-  /*
-    1. Intentamos primero postMessage.
-       Funciona cuando window.opener existe.
-
-    2. En Android Chrome puede abrirse una pestaña nueva
-       sin opener. En ese caso usamos retorno por URL.
-  */
-
-  let enviadoPorOpener = false;
+async function iniciarZXing() {
 
   try {
 
-    if (window.opener && !window.opener.closed) {
+    /*
+      Verificar que la librería cargó.
+    */
 
-      window.opener.postMessage(
-        {
-          tipo: "CODIGO_ESCANEADO",
-          codigo: codigo
-        },
-        "*"
+    if (
+      typeof ZXingBrowser ===
+      "undefined"
+    ) {
+
+      throw new Error(
+        "No se pudo cargar ZXing."
       );
 
-      enviadoPorOpener = true;
-
-      setTimeout(function() {
-
-        try {
-          window.close();
-        } catch (e) {}
-
-      }, 300);
     }
 
-  } catch (e) {
 
-    console.warn(
-      "No se pudo usar window.opener:",
-      e
+    /*
+      Crear lector.
+    */
+
+    lector =
+      new ZXingBrowser.BrowserMultiFormatReader();
+
+
+    /*
+      ZXing utiliza el video existente.
+    */
+
+    await lector.decodeFromVideoElement(
+      video,
+      (resultado, error) => {
+
+        if (
+          resultado &&
+          !codigoDetectado
+        ) {
+
+          const codigo =
+            resultado.getText();
+
+          if (codigo) {
+
+            alDetectarCodigo(
+              codigo
+            );
+
+          }
+
+        }
+
+      }
     );
+
+
+    console.log(
+      "ZXing iniciado correctamente."
+    );
+
   }
 
+  catch (error) {
 
-  if (enviadoPorOpener) {
+    console.error(
+      "ERROR ZXING:",
+      error
+    );
+
+    mostrarEstado(
+      "La cámara funciona, pero no se pudo cargar el lector ZXing.",
+      "error"
+    );
+
+  }
+
+}
+
+
+/* =========================================================
+   CÓDIGO DETECTADO
+========================================================= */
+
+function alDetectarCodigo(codigo) {
+
+  if (
+    codigoDetectado
+  ) {
+    return;
+  }
+
+  codigo =
+    String(codigo || "")
+      .trim();
+
+
+  if (!codigo) {
     return;
   }
 
 
+  codigoDetectado = true;
+
+
   /*
-    FALLBACK PARA ANDROID:
-    regresar a la Web App agregando ?codigo=...
+    Mostrar código en pantalla.
+  */
+
+  codigoLeido.style.display =
+    "block";
+
+  codigoLeido.textContent =
+    "Código: " + codigo;
+
+
+  mostrarEstado(
+    "Código leído: " + codigo,
+    "success"
+  );
+
+
+  /*
+    Detener cámara.
+  */
+
+  detenerCamara();
+
+
+  /*
+    Esperar un momento para que
+    el usuario vea el código.
+  */
+
+  setTimeout(
+    function() {
+
+      devolverCodigo(
+        codigo
+      );
+
+    },
+    500
+  );
+
+}
+
+
+/* =========================================================
+   DEVOLVER CÓDIGO A APPS SCRIPT
+========================================================= */
+
+function devolverCodigo(codigo) {
+
+  codigo =
+    String(codigo || "")
+      .trim();
+
+
+  if (!codigo) {
+    return;
+  }
+
+
+  console.log(
+    "Devolviendo código:",
+    codigo
+  );
+
+
+  /*
+    MÉTODO 1
+    --------------------------------
+    Si GitHub fue abierto como ventana
+    hija, utilizar window.opener.
+  */
+
+  try {
+
+    if (
+      window.opener &&
+      !window.opener.closed
+    ) {
+
+      window.opener.postMessage(
+
+        {
+          tipo:
+            "CODIGO_ESCANEADO",
+
+          codigo:
+            codigo
+
+        },
+
+        "*"
+
+      );
+
+
+      mostrarEstado(
+        "Código enviado al inventario.",
+        "success"
+      );
+
+
+      /*
+        Cerrar ventana después
+        de enviar el código.
+      */
+
+      setTimeout(
+        function() {
+
+          try {
+            window.close();
+          }
+          catch (e) {}
+
+        },
+        500
+      );
+
+
+      return;
+
+    }
+
+  }
+
+  catch (error) {
+
+    console.warn(
+      "No se pudo utilizar window.opener:",
+      error
+    );
+
+  }
+
+
+  /*
+    MÉTODO 2
+    --------------------------------
+    Android puede abrir GitHub como
+    una pestaña independiente.
+
+    En ese caso usamos returnUrl.
   */
 
   const returnUrl =
     obtenerReturnUrl();
 
-  if (!returnUrl) {
 
-    setEstado(
-      "Código leído: " + codigo +
-      ". No se encontró la página de retorno."
-    );
+  if (returnUrl) {
 
-    return;
-  }
+    let urlRegreso =
+      returnUrl;
 
 
-  const separator =
-    returnUrl.includes('?')
-      ? '&'
-      : '?';
-
-  const destino =
-    returnUrl +
-    separator +
-    'codigo=' +
-    encodeURIComponent(codigo) +
-    '&t=' +
-    Date.now();
-
-
-  setTimeout(function() {
-
-    window.location.href =
-      destino;
-
-  }, 400);
-}
-
-
-function detenerSoloLector() {
-
-  if (controls) {
-
-    try {
-      controls.stop();
-    } catch (e) {}
-
-    controls = null;
-  }
-
-  try {
-
-    if (video.srcObject) {
-
-      video.srcObject
-        .getTracks()
-        .forEach(function(track) {
-          track.stop();
-        });
-
-      video.srcObject = null;
-    }
-
-  } catch (e) {}
-}
-
-
-function detenerCamara() {
-
-  enviado = false;
-
-  detenerSoloLector();
-
-  setEstado(
-    "Cámara detenida."
-  );
-
-  btnIniciar.disabled = false;
-
-  setTimeout(function() {
-
-    try {
-      window.close();
-    } catch (e) {}
-
-  }, 150);
-}
-
-
-window.addEventListener(
-  'beforeunload',
-  function() {
-    detenerSoloLector();
-  }
-);
-
-
-/*
-  Permite que Apps Script detenga esta página
-  si todavía existe window.opener.
-*/
-window.addEventListener(
-  'message',
-  function(event) {
+    /*
+      Agregar el código.
+    */
 
     if (
-      event.data &&
-      event.data.tipo === "DETENER_CAMARA"
+      urlRegreso.includes("?")
     ) {
 
-      detenerSoloLector();
+      urlRegreso +=
+        "&codigo=" +
+        encodeURIComponent(
+          codigo
+        );
 
-      setEstado(
-        "Cámara detenida."
-      );
     }
 
-  }
-);
+    else {
+
+      urlRegreso +=
+        "?codigo=" +
+        encodeURIComponent(
+          codigo
+        );
+
+    }
 
 
-/*
-  Arranque automático.
-*/
-window.addEventListener(
-  'load',
-  function() {
+    /*
+      Evitar que una página
+      intermedia del navegador
+      cambie el comportamiento.
+    */
+
+    console.log(
+      "Regresando a:",
+      urlRegreso
+    );
+
+
+    mostrarEstado(
+      "Regresando al inventario...",
+      "success"
+    );
+
 
     setTimeout(
       function() {
-        iniciarCamara();
+
+        window.location.href =
+          urlRegreso;
+
       },
-      250
+      300
     );
+
+
+    return;
+
+  }
+
+
+  /*
+    MÉTODO 3
+    --------------------------------
+    No existe returnUrl.
+  */
+
+  mostrarEstado(
+
+    "Código leído: " +
+    codigo +
+    ". Puede copiarlo al inventario.",
+
+    "success"
+
+  );
+
+}
+
+
+/* =========================================================
+   DETENER CÁMARA
+========================================================= */
+
+function detenerCamara() {
+
+  camaraActiva = false;
+
+
+  /*
+    Detener ZXing.
+  */
+
+  if (lector) {
+
+    try {
+
+      if (
+        typeof lector.reset ===
+        "function"
+      ) {
+
+        lector.reset();
+
+      }
+
+    }
+
+    catch (error) {
+
+      console.warn(
+        "Error deteniendo ZXing:",
+        error
+      );
+
+    }
+
+  }
+
+
+  lector = null;
+
+
+  /*
+    Detener pistas de cámara.
+  */
+
+  if (stream) {
+
+    try {
+
+      stream
+        .getTracks()
+        .forEach(
+          function(track) {
+
+            track.stop();
+
+          }
+        );
+
+    }
+
+    catch (error) {
+
+      console.warn(
+        "Error deteniendo stream:",
+        error
+      );
+
+    }
+
+  }
+
+
+  stream = null;
+
+
+  /*
+    Limpiar video.
+  */
+
+  try {
+
+    video.pause();
+
+    video.srcObject =
+      null;
+
+  }
+
+  catch (error) {}
+
+
+  btnIniciar.disabled =
+    false;
+
+
+  mostrarEstado(
+    "Cámara detenida.",
+    "success"
+  );
+
+}
+
+
+/* =========================================================
+   ENVIAR CÓDIGO MANUAL
+========================================================= */
+
+function enviarCodigoManual() {
+
+  const input =
+    document.getElementById(
+      "codigoManual"
+    );
+
+
+  const codigo =
+    input.value.trim();
+
+
+  if (!codigo) {
+
+    mostrarEstado(
+      "Digite un código primero.",
+      "error"
+    );
+
+    input.focus();
+
+    return;
+
+  }
+
+
+  codigoDetectado = true;
+
+
+  codigoLeido.style.display =
+    "block";
+
+  codigoLeido.textContent =
+    "Código: " + codigo;
+
+
+  devolverCodigo(
+    codigo
+  );
+
+}
+
+
+/* =========================================================
+   ENTER EN CÓDIGO MANUAL
+========================================================= */
+
+function enterManual(event) {
+
+  if (
+    event.key === "Enter"
+  ) {
+
+    event.preventDefault();
+
+    enviarCodigoManual();
+
+  }
+
+}
+
+
+/* =========================================================
+   REGRESAR MANUALMENTE
+========================================================= */
+
+function regresarManual() {
+
+  const returnUrl =
+    obtenerReturnUrl();
+
+
+  if (returnUrl) {
+
+    window.location.href =
+      returnUrl;
+
+    return;
+
+  }
+
+
+  if (
+    window.opener &&
+    !window.opener.closed
+  ) {
+
+    try {
+
+      window.opener.focus();
+
+      window.close();
+
+      return;
+
+    }
+
+    catch (error) {}
+
+  }
+
+
+  mostrarEstado(
+    "No se encontró una página de regreso.",
+    "error"
+  );
+
+}
+
+
+/* =========================================================
+   INICIALIZACIÓN
+========================================================= */
+
+window.addEventListener(
+  "load",
+  function() {
+
+    mostrarEstado(
+      "Listo. Pulse Iniciar cámara.",
+      "loading"
+    );
+
+  }
+);
+
+
+/* =========================================================
+   EVITAR QUE LA CÁMARA SIGA ACTIVA
+   AL SALIR DE LA PÁGINA
+========================================================= */
+
+window.addEventListener(
+  "beforeunload",
+  function() {
+
+    detenerCamara();
+
+  }
+);
+
+
+/* =========================================================
+   RECIBIR ORDEN DESDE APPS SCRIPT
+========================================================= */
+
+window.addEventListener(
+  "message",
+  function(event) {
+
+    if (!event.data) {
+      return;
+    }
+
+
+    if (
+      event.data.tipo ===
+      "DETENER_CAMARA"
+    ) {
+
+      detenerCamara();
+
+    }
 
   }
 );
