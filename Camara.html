@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#020617">
+  <title>Escáner - Inventario Bodega</title>
+
+  <!-- Cámara y escáner en dominio HTTPS externo -->
+  <script src="https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #020617;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      text-align: center;
+    }
+
+    .card {
+      max-width: 560px;
+      margin: 0 auto;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+    }
+
+    #estado {
+      min-height: 48px;
+      margin: 12px 0;
+      padding: 12px;
+      border-radius: 12px;
+      background: #1e293b;
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+
+    #video {
+      width: 100%;
+      display: block;
+      background: #000;
+      border-radius: 14px;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+    }
+
+    .marco {
+      position: relative;
+      margin-top: 12px;
+      overflow: hidden;
+      border-radius: 14px;
+      border: 2px solid #334155;
+    }
+
+    .linea {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      top: 50%;
+      height: 2px;
+      background: #ef4444;
+      box-shadow: 0 0 10px rgba(239,68,68,.8);
+      pointer-events: none;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 12px;
+      padding: 14px;
+      border: 0;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: 700;
+      color: white;
+      background: #2563eb;
+    }
+
+    button.secondary {
+      background: #475569;
+    }
+
+    #resultado {
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 12px;
+      background: #052e1b;
+      color: #86efac;
+      font-size: 22px;
+      font-weight: 800;
+      word-break: break-all;
+    }
+
+    .oculto {
+      display: none;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="card">
+    <h1>📷 Escáner de Inventario</h1>
+
+    <div id="estado">
+      Pulse "Iniciar cámara".
+    </div>
+
+    <div class="marco">
+      <video id="video" playsinline muted autoplay></video>
+      <div class="linea"></div>
+    </div>
+
+    <div id="resultado" class="oculto"></div>
+
+    <button id="btnIniciar" type="button" onclick="iniciarCamara()">
+      📷 Iniciar cámara
+    </button>
+
+    <button id="btnDetener" class="secondary" type="button" onclick="detenerCamara()">
+      🛑 Detener / cerrar
+    </button>
+  </div>
+
+  <script>
+    let controls = null;
+    let iniciando = false;
+    let enviado = false;
+
+    const video = document.getElementById('video');
+    const estado = document.getElementById('estado');
+    const resultado = document.getElementById('resultado');
+    const btnIniciar = document.getElementById('btnIniciar');
+
+    function setEstado(texto) {
+      estado.textContent = texto;
+    }
+
+    async function iniciarCamara() {
+
+      if (iniciando || controls) return;
+
+      if (!window.ZXingBrowser) {
+        setEstado("No se pudo cargar el lector ZXing.");
+        return;
+      }
+
+      iniciando = true;
+      enviado = false;
+      resultado.classList.add('oculto');
+      btnIniciar.disabled = true;
+
+      setEstado("Solicitando permiso de cámara...");
+
+      try {
+
+        const reader =
+          new ZXingBrowser.BrowserMultiFormatReader();
+
+        /*
+          La cámara se solicita en esta página HTTPS de nivel superior,
+          no dentro del sandbox de Apps Script.
+        */
+        controls =
+          await reader.decodeFromConstraints(
+            {
+              audio: false,
+              video: {
+                facingMode: {
+                  ideal: "environment"
+                },
+                width: {
+                  ideal: 1280
+                },
+                height: {
+                  ideal: 720
+                }
+              }
+            },
+            video,
+            (result, error) => {
+
+              if (enviado) return;
+
+              if (result) {
+
+                const codigo =
+                  result.getText
+                    ? result.getText()
+                    : String(result.text || '');
+
+                if (codigo) {
+                  codigoDetectado(codigo);
+                }
+              }
+            }
+          );
+
+        setEstado(
+          "Cámara activa. Apunte al código de barras."
+        );
+
+      } catch (error) {
+
+        console.error(error);
+
+        controls = null;
+
+        let mensaje =
+          "No se pudo abrir la cámara.";
+
+        if (error && error.name === "NotAllowedError") {
+          mensaje =
+            "Chrome rechazó la cámara. Revise el permiso de cámara de este sitio HTTPS.";
+        } else if (error && error.name === "NotFoundError") {
+          mensaje =
+            "No se encontró una cámara.";
+        } else if (error && error.name === "NotReadableError") {
+          mensaje =
+            "La cámara está siendo usada por otra aplicación.";
+        } else if (error && error.message) {
+          mensaje =
+            "Error: " + error.message;
+        }
+
+        setEstado(mensaje);
+        alert(mensaje);
+
+      } finally {
+
+        iniciando = false;
+        btnIniciar.disabled = false;
+      }
+    }
+
+    function codigoDetectado(codigo) {
+
+      if (enviado) return;
+
+      codigo =
+        String(codigo || '').trim();
+
+      if (!codigo) return;
+
+      enviado = true;
+
+      resultado.textContent =
+        "Código: " + codigo;
+
+      resultado.classList.remove('oculto');
+
+      setEstado(
+        "Código detectado. Regresando al inventario..."
+      );
+
+      detenerSoloLector();
+
+      /*
+        Comunicación directa con la ventana principal de
+        Google Apps Script.
+      */
+      try {
+
+        if (window.opener && !window.opener.closed) {
+
+          window.opener.postMessage(
+            {
+              tipo: "CODIGO_ESCANEADO",
+              codigo: codigo
+            },
+            "*"
+          );
+
+          setTimeout(() => {
+            try {
+              window.close();
+            } catch (e) {}
+          }, 250);
+
+        } else {
+
+          setEstado(
+            "Código leído: " + codigo +
+            ". Puede copiarlo al inventario."
+          );
+
+        }
+
+      } catch (e) {
+
+        console.error(e);
+
+      }
+    }
+
+    function detenerSoloLector() {
+
+      if (controls) {
+
+        try {
+          controls.stop();
+        } catch (e) {}
+
+        controls = null;
+      }
+
+      try {
+
+        if (video.srcObject) {
+
+          video.srcObject
+            .getTracks()
+            .forEach(track => track.stop());
+
+          video.srcObject = null;
+        }
+
+      } catch (e) {}
+    }
+
+    function detenerCamara() {
+
+      enviado = false;
+
+      detenerSoloLector();
+
+      setEstado(
+        "Cámara detenida."
+      );
+
+      btnIniciar.disabled = false;
+
+      setTimeout(() => {
+        try {
+          window.close();
+        } catch (e) {}
+      }, 150);
+    }
+
+    window.addEventListener('message', event => {
+
+      if (event.data &&
+          event.data.tipo === "DETENER_CAMARA") {
+
+        detenerSoloLector();
+
+        setEstado(
+          "Cámara detenida."
+        );
+      }
+    });
+
+    window.addEventListener('beforeunload', () => {
+      detenerSoloLector();
+    });
+
+    /*
+      Intentamos iniciar automáticamente porque la página
+      se abre desde el botón "Abrir Cámara".
+      Si Chrome exige interacción adicional, queda disponible
+      el botón "Iniciar cámara".
+    */
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        iniciarCamara();
+      }, 250);
+    });
+  </script>
+</body>
+</html>
